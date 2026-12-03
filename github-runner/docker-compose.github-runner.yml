@@ -43,7 +43,12 @@ x-dind: &dind
     net.unraid.docker.icon: "https://avatars.githubusercontent.com/u/5429470?s=200&v=4"
 
 x-runner: &runner
-  image: ghcr.io/actions/actions-runner:latest
+  # Compose Manager runs this file from its own project folder, so the Dockerfile
+  # is copied to appdata beside the entrypoint.
+  build: ${APPDATA}/github-runner
+  # Rebuild on every up, so a Dockerfile change lands without a manual build. The
+  # layer cache makes an unchanged rebuild take seconds.
+  pull_policy: build
   cpu_shares: 128
   mem_limit: 12g
   entrypoint: ["/bin/bash", "/entrypoint.sh"]
