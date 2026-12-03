@@ -1,27 +1,33 @@
 # github-runner stack
 
-Self-hosted GitHub Actions runners on the official image, each with its own private Docker
-daemon. Workflows install their own dependencies. Deployed from
-`docker-compose.github-runner.yml` via the Docker Compose Manager plugin.
+Self-hosted GitHub Actions runners, each with its own private Docker daemon. Workflows
+install their own dependencies. Deployed from `docker-compose.github-runner.yml` via the
+Docker Compose Manager plugin.
+
+The runner image is built here from the official runner Dockerfile on Ubuntu 26.04, because
+the official image is 24.04 only, and 24.04's OpenSSL 3.0 can't run the post-quantum
+algorithms (ML-DSA, ML-KEM) that .NET needs OpenSSL 3.5 for.
 
 ## Services
 
 | Service | Image | Purpose | UI port |
 |---|---|---|---|
-| `runner-1` to `runner-3` | ghcr.io/actions/actions-runner | Each registers with GitHub and runs one job at a time | — |
+| `runner-1` to `runner-3` | Built from `Dockerfile` (Ubuntu 26.04) | Each registers with GitHub and runs one job at a time | — |
 | `dind-1` to `dind-3` | docker:dind | One Docker daemon per runner, separate from the host's | — |
 
 ## Deploying
 
-1. Copy the entrypoint into place:
+1. Copy the entrypoint and the Dockerfile into place:
 
    ```sh
    mkdir -p /mnt/user/appdata/github-runner
-   cp /path/to/repo/github-runner/entrypoint.sh /mnt/user/appdata/github-runner/entrypoint.sh
+   cp /path/to/repo/github-runner/entrypoint.sh /path/to/repo/github-runner/Dockerfile \
+     /mnt/user/appdata/github-runner/
    ```
 
    Do this **before** the first start: a bind mount whose source is missing makes Docker
-   create a directory at that path, and the runner can't start.
+   create a directory at that path, and the runner can't start. Each Compose Up rebuilds the
+   runner image from that folder.
 
 2. Create the PAT (below), copy `.env.example` to `.env`, and fill it in.
 
@@ -97,3 +103,7 @@ root on the host and the PAT.
   vdisk, shared with every other stack. Cleanup has no size limit and can't interrupt a
   running job, so leave room for a week of images plus your largest job's workspace, per pair.
 - **Editing `entrypoint.sh`** means copying it to appdata again and restarting the runners.
+- **Editing `Dockerfile`** means copying it to appdata again and running Compose Up, which
+  rebuilds the image; a restart keeps the old one.
+- **Runner version.** `RUNNER_VERSION` in `Dockerfile` sets the version the image ships. A
+  runner updates itself when GitHub requires a newer one, so a bump only saves that download.
